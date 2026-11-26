@@ -212,6 +212,8 @@ input,select,textarea{background:var(--bg);border:1px solid var(--line);border-r
 .kgrid div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
 .kgrid b{display:block;font-family:var(--display);font-weight:800;font-size:26px;line-height:1}
 .kgrid span{font-size:11px;color:var(--muted)}
+.tap{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .1s}.tap:active{transform:scale(.97)}
+.kgrid .tap,.tile.tap{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 .chart{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 8px;margin-bottom:12px}
 .chart h3{margin:0 0 2px;font-size:14px;font-weight:700}
 .chart p{margin:0 0 6px;font-size:12px;color:var(--muted)}
@@ -694,8 +696,8 @@ function renderExtras(){
   const okA=A.filter(a=>a[3]), pend=A.filter(a=>!a[3]).sort((a,b)=>((+String(b[4]).replace(",",".")||0)/(b[5]||1))-((+String(a[4]).replace(",",".")||0)/(a[5]||1)));
   $("#achN").textContent=`${okA.length} de ${A.length}`;
   $("#ach").innerHTML=`<div class="achp">${pend.map(([i,t,d,ok,cur,goal])=>{const pc=goal&&cur?Math.min(100,Math.round((+String(cur).replace(",",".")||0)/goal*100)):0;
-      return `<div class="ac"><span class="ai">${svgI(i)}</span><b>${esc(t)}</b><span class="d">${esc(d)}</span>${goal?`<span class="acb"><i style="width:${pc}%"></i></span><span class="d">${cur||0} de ${goal}</span>`:""}</div>`}).join("")}</div>
-    ${okA.length?`<div class="achok"><div class="lt">Conseguidos · ${okA.length}</div><div class="achd">${okA.map(([i,t])=>`<span class="acd" title="${esc(t)}">${svgI(i)}${esc(t)}</span>`).join("")}</div></div>`:""}`;
+      const gq=LOGRO_GL[t],ck=gq&&glCount(gq);return `<div class="ac${ck?" tap":""}"${ck?` data-gl="${esc(gq)}" role="button" tabindex="0"`:""}><span class="ai">${svgI(i)}</span><b>${esc(t)}</b><span class="d">${esc(d)}</span>${goal?`<span class="acb"><i style="width:${pc}%"></i></span><span class="d">${cur||0} de ${goal}</span>`:""}</div>`}).join("")}</div>
+    ${okA.length?`<div class="achok"><div class="lt">Conseguidos · ${okA.length}</div><div class="achd">${okA.map(([i,t])=>{const gq=LOGRO_GL[t];return `<span class="acd${gq?" tap":""}" title="${esc(t)}"${gq?` data-gl="${esc(gq)}" role="button" tabindex="0"`:""}>${svgI(i)}${esc(t)}</span>`}).join("")}</div></div>`:""}`;
   // Comparación: último mes medido vs el anterior
   const byM={};S.L.forEach(x=>(byM[x.fecha.slice(0,7)]=byM[x.fecha.slice(0,7)]||[]).push(x));
   const ms=Object.keys(byM).sort(); $("#cmpSec").hidden=ms.length<2;
@@ -793,6 +795,25 @@ function trophyView(id){
   $("#ov").innerHTML=`<div class="form"><div class="wrap"><h3>${esc(x.kind==="pelota"?"Pelota del hat-trick":x.n)}</h3><div class="vitbig">${trophySVG(x.kind,x.metal)}</div><div class="vitinfo">${info}</div>
     <div class="actions"><div class="r">${p?`<button type="button" class="btn" data-placa="${esc(p.id)}">Ver placa</button>`:""}<button type="button" class="btn primary" id="trX">Cerrar</button></div></div></div></div>`;
   $("#ov").hidden=false;$("#trX").onclick=close}
+/* Lista de partidos/goles detrás de un número (hat-tricks, goles de gambeta, etc.) */
+const GLQ={hat:["Hat-tricks","Partidos con 3 goles o más",3],pok:["Póker","Partidos con 4 goles o más",4],man:["Manito","Partidos con 5 goles o más",5],dob:["Dobletes","Partidos con 2 goles o más",2]};
+const LOGRO_GL={"Hat-trick":"hat","Triple hat-trick":"hat","Póker":"pok","Manito":"man","Doblete":"dob","Diez dobletes":"dob","Gol olímpico":"t:Olímpico","Olímpico x3":"t:Olímpico","De cabeza":"t:Cabeza","Cabeceador":"t:Cabeza","Tiro libre":"t:Tiro libre","Especialista":"t:Tiro libre","De lejos":"t:De lejos","Cañonero":"t:De lejos","Gambeteador":"t:Gambeta","Picadita":"t:Picada"};
+function glCount(q){if(q.startsWith("t:")){const t=q.slice(2);return partidos.reduce((a,p)=>a+(p.tipos||[]).filter(x=>x===t).length,0)}const m=GLQ[q];return m?partidos.filter(p=>(p.golesVito||0)>=m[2]).length:0}
+function golesList(q){
+  const tn=Object.fromEntries(torneos.map(t=>[t.id,t.nombre])), isT=q.startsWith("t:"), tipo=isT?q.slice(2):"";
+  const A=partidos.filter(p=>isT?(p.tipos||[]).includes(tipo):(p.golesVito||0)>=GLQ[q][2]).sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
+  const nG=isT?A.reduce((a,p)=>a+p.tipos.filter(x=>x===tipo).length,0):0;
+  const title=isT?`Goles ${/^De /.test(tipo)?tipo.toLowerCase():"de "+tipo.toLowerCase()}`:GLQ[q][0];
+  const sub=isT?`${nG} ${nG===1?"gol":"goles"} en ${A.length} ${A.length===1?"partido":"partidos"}`:`${A.length} · ${GLQ[q][1].toLowerCase()}`;
+  const tch=p=>{let h="";(p.tipos||[]).forEach((t,i)=>{if(t!==tipo)return;const v=(p.videos||[])[i];h+=v?` <button type="button" class="gt vd" data-vid="${esc(p.id)}:${i}" aria-label="Ver video">▶ Gol ${i+1}</button>`:` <span class="gt">Gol ${i+1}</span>`});return h};
+  $("#ov").innerHTML=`<div class="form"><div class="wrap"><h3>${esc(title)}</h3><p class="status" style="padding:0;margin:0 0 4px">${esc(sub)}</p>
+    ${A.length?`<div class="sheet">${A.map(p=>{const j=p.gf!=null&&p.gc!=null,k=isT?p.tipos.filter(x=>x===tipo).length:0;return `<div class="match"><div class="d" style="min-width:52px">${p.fecha?`<b style="font-size:18px">${p.fecha.slice(8)}/${p.fecha.slice(5,7)}</b>${p.fecha.slice(0,4)}`:"<b style=\"font-size:16px\">s/f</b>"}</div>
+      <div class="who"><div class="t">${crest(p.club,22)}<span><b>vs ${esc(rivName(p.rival))}</b> · ${p.visitante?"visitante":"local"}</span></div><div class="balls">${esc(tn[p.torneoId]||p.club||"")}</div>
+      <div class="balls">${isT?`${k} ${k===1?"gol":"goles"} de ${esc(tipo.toLowerCase())} · ${p.golesVito||0} en total${tch(p)}`:`${BALL.repeat(Math.min(p.golesVito||0,6))} ${p.golesVito} goles de Vito${chips(p)}`}</div></div>
+      <div class="score">${j?p.gf+"–"+p.gc:"–"}</div></div>`}).join("")}</div>`:`<p class="status">Todavía no hay ninguno.</p>`}
+    <div class="actions"><div class="r"><button type="button" class="btn" id="glClose">Cerrar</button></div></div></div></div>`;
+  $("#ov").hidden=false; $("#glClose").onclick=close;
+}
 function seasonView(){
   const yrs=partidos.map(p=>(p.fecha||"").slice(0,4)).filter(Boolean).sort(); const Y=yrs.length?yrs[yrs.length-1]:String(new Date().getFullYear());
   const T=torneos.filter(t=>String(t.temporada||"")===Y), P=partidos.filter(p=>(p.fecha||"").startsWith(Y)&&p.gf!=null&&p.gc!=null&&p.jugo!==false);
@@ -1159,7 +1180,7 @@ function renderInicio(){
   const hat=partidos.filter(p=>(p.golesVito||0)>=3).length, olim=partidos.reduce((a,p)=>a+(p.tipos||[]).filter(t=>t==="Olímpico").length,0);
   let tl="";
   if(cg){const dv=(cg.vito.liderGoles||0)-(cg.vito.goles||0);tl+=`<div class="tile"><span class="lab">Goleador · ${esc((cg.torneo||"").split("·")[0].trim())}</span><b>${cg.vito.pos}°</b><span class="sub">${cg.vito.goles} goles · ${dv>0?"a "+dv+" del líder":"puntero"}</span></div>`}
-  tl+=`<div class="tile"><span class="lab">Hat-tricks</span><b>${hat}</b><span class="sub">${olim?olim+" gol"+(olim>1?"es olímpicos":" olímpico"):"3 o más goles en un partido"}</span></div>`;
+  tl+=`<div class="tile${hat?" tap":""}"${hat?' data-gl="hat" role="button" tabindex="0"':""}><span class="lab">Hat-tricks</span><b>${hat}</b><span class="sub">${olim?olim+" gol"+(olim>1?"es olímpicos":" olímpico"):"3 o más goles en un partido"}</span></div>`;
   const rc=racha(), asT=partidos.reduce((a,p)=>a+(+p.asist||0),0);
   if(rc.n)tl+=`<div class="tile"><span class="lab">Racha</span><b>${rc.cur}</b><span class="sub">${rc.cur===1?"partido seguido":"partidos seguidos"} con gol · ${rc.cur&&rc.cur>=rc.best?"es su récord":"récord "+rc.best}</span></div>`;
   tl+=`<div class="tile"><span class="lab">Asistencias</span><b>${asT}</b><span class="sub">pases de gol cargados</span></div>`;
@@ -1187,7 +1208,7 @@ function renderInicio(){
   const ct={};partidos.forEach(p=>(p.tipos||[]).forEach(t=>{if(t&&t!=="Sin dato")ct[t]=(ct[t]||0)+1}));
   const ce=Object.entries(ct).sort((a,b)=>b[1]-a[1]).slice(0,5), cm=ce.length?ce[0][1]:1;
   $("#howSec").hidden=!ce.length;
-  $("#howBars").innerHTML=ce.map(([t,n])=>`<div class="hbar"><span>${esc(t)}</span><div class="tr"><i style="width:${Math.round(n/cm*100)}%"></i></div><b>${n}</b></div>`).join("");
+  $("#howBars").innerHTML=ce.map(([t,n])=>`<div class="hbar tap" data-gl="t:${esc(t)}" role="button" tabindex="0"><span>${esc(t)}</span><div class="tr"><i style="width:${Math.round(n/cm*100)}%"></i></div><b>${n}</b></div>`).join("");
   // Víctima favorita (más goles de Vito) y némesis (el que más le ganó) por club
   const rvx=["La Martona","Huracán"].map(club=>{const R={};
     partidos.filter(p=>p.club===club&&p.rival&&jug(p)&&p.jugo!==false).forEach(p=>{const k=rivKey(p.rival),r=R[k]=R[k]||{k,n:rivName(p.rival),m:0,g:0,w:0,l:0,gf:0,gc:0};
@@ -1286,7 +1307,7 @@ function renderVito(){
   const hat=partidos.filter(p=>(p.golesVito||0)>=3).length;
   const olim=partidos.reduce((a,p)=>a+(p.tipos||[]).filter(t=>t==="Olímpico").length,0);
   vitrina();
-  $("#kgrid").innerHTML=`<div><b>${tot}</b><span>goles</span></div><div><b>${titulos}</b><span>títulos</span></div><div><b>${partidos.reduce((a,p)=>a+(+p.asist||0),0)}</b><span>asistencias</span></div><div><b>${hat}</b><span>hat-tricks</span></div>`;
+  $("#kgrid").innerHTML=`<div><b>${tot}</b><span>goles</span></div><div><b>${titulos}</b><span>títulos</span></div><div><b>${partidos.reduce((a,p)=>a+(+p.asist||0),0)}</b><span>asistencias</span></div><div${hat?' class="tap" data-gl="hat" role="button" tabindex="0"':""}><b>${hat}</b><span>hat-tricks</span></div>`;
   $("#charts").innerHTML=L.length?`
     <div class="chart"><h3>Nota por partido</h3><p>Los puntos amarillos son partidos en los que hizo goles.</p>${lineChart(L,"puntuacion")}</div>
     <div class="chart"><h3>Velocidad máxima</h3><p>km/h en cada partido.</p>${lineChart(L,"vel_max_kmh",{unit:" km/h",color:"var(--huracan)"})}</div>
@@ -1666,6 +1687,7 @@ document.addEventListener("click",e=>{
   const pl=e.target.closest("[data-placa]"); if(pl){placa(pl.dataset.placa);return}
   const rv=e.target.closest("[data-riv]"); if(rv){rivalView(rv.dataset.riv);return}
   const tro=e.target.closest("[data-tro]"); if(tro){trophyView(tro.dataset.tro);return}
+  const gl=e.target.closest("[data-gl]"); if(gl){golesList(gl.dataset.gl);return}
   const s=e.target.closest("[data-step]"); if(s){step(s.dataset.id,+s.dataset.step);return}
   const ed=e.target.closest("[data-edit]"); if(ed&&canWrite){torneoForm(torneos.find(t=>t.id===ed.dataset.edit));return}
   const ep=e.target.closest("[data-editp]"); if(ep&&canWrite){partidoForm(partidos.find(x=>x.id===ep.dataset.editp));return}
@@ -1708,7 +1730,7 @@ $("#fotoIn").onchange=async e=>{
   }catch(err){$("#status").textContent="No se pudo cargar esa foto. Probá con un JPG o PNG."}
 };
 $("#outBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)close();const ep=e.target.closest&&e.target.closest(".fx[data-editp]");if(ep&&(e.key==="Enter"||e.key===" ")){e.preventDefault();ep.click()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)close();const ep=e.target.closest&&e.target.closest(".fx[data-editp],[data-gl]");if(ep&&(e.key==="Enter"||e.key===" ")){e.preventDefault();ep.click()}});
 
 /* ---------- Arranque ---------- */
 (()=>{let t=(location.hash||"").slice(1);if(!TABS.includes(t)){try{t=localStorage.getItem("vito-tab")||"inicio"}catch(_){t="inicio"}}showTab(t)})();
